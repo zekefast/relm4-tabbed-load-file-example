@@ -1,0 +1,14 @@
+[package]
+name = "tabbed-load-file-example"
+version = "0.1.0"
+edition = "2024"
+authors = ["Zeke Fast <me@zekefast.com>"]
+rust-version = "1.92"
+resolver = "3"
+license = "Apache-2.0 OR MIT"
+description = "Open files into currently selected tab. Show interaction between actions and adwaita's TabView in Relm4 app."
+
+[dependencies]
+relm4 = { version = "0.10.1", features = ["libadwaita", "gnome_48"] }
+relm4-components = { version = "0.10.1", features = ["libadwaita"] }
+derive_more = { version = "2.1.1", features = ["from"] }
