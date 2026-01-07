@@ -14,6 +14,8 @@ pub(crate) enum Error {
 #[derive(Debug, From)]
 pub(crate) enum LoadError {
     #[from]
+    Path(PathLoadError),
+    #[from]
     FileName(FileNameLoadError),
     #[from]
     TextBuf(TextBufLoadError),
@@ -30,10 +32,15 @@ pub(crate) enum TextBufLoadError {
     IO(PathBuf, std::io::Error),
 }
 
+#[derive(Debug)]
+pub(crate) enum PathLoadError {
+    InvalidUnicodeCharsInPath(PathBuf),
+}
+
 type Result<T> = core::result::Result<T, Error>;
 
 pub(crate) struct OpenFileEntry {
-    pub(crate) path_buf: PathBuf,
+    pub(crate) path: String,
     pub(crate) file_name: String,
     pub(crate) text_buf: gtk::TextBuffer,
 }
@@ -42,14 +49,24 @@ pub(crate) type OpenFileEntries = LinkedList<OpenFileEntry>;
 
 impl OpenFileEntry {
     pub(crate) fn load(path: impl AsRef<Path>) -> core::result::Result<Self, LoadError> {
+        let path: String = Self::load_path(&path)?;
         let file_name = Self::load_file_name(&path)?;
         let text_buf = Self::load_text_buf(&path)?;
 
         Ok(Self {
-            path_buf: path.as_ref().to_owned(),
+            path,
             file_name,
             text_buf,
         })
+    }
+
+    fn load_path(path: impl AsRef<Path>) -> core::result::Result<String, PathLoadError> {
+        Ok(path
+            .as_ref()
+            .to_str()
+            .ok_or_else(|| PathLoadError::InvalidUnicodeCharsInPath(path.as_ref().to_owned()))?
+            .to_owned()
+        )
     }
 
     fn load_file_name(path: impl AsRef<Path>) -> core::result::Result<String, FileNameLoadError> {
