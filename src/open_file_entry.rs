@@ -1,6 +1,4 @@
 use derive_more::From;
-use relm4::gtk;
-use relm4::gtk::prelude::TextBufferExt;
 use std::collections::LinkedList;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -42,7 +40,7 @@ type Result<T> = core::result::Result<T, Error>;
 pub(crate) struct OpenFileEntry {
     pub(crate) path: String,
     pub(crate) file_name: String,
-    pub(crate) text_buf: gtk::TextBuffer,
+    pub(crate) text_buf: String,
 }
 
 pub(crate) type OpenFileEntries = LinkedList<OpenFileEntry>;
@@ -85,13 +83,8 @@ impl OpenFileEntry {
 
     fn load_text_buf(
         path: impl AsRef<Path>,
-    ) -> core::result::Result<gtk::TextBuffer, TextBufLoadError> {
-        let text_buf = gtk::TextBuffer::new(None);
-        text_buf.set_text(
-            &std::fs::read_to_string(&path)
-                .map_err(|err| TextBufLoadError::IO(path.as_ref().to_owned(), err))?,
-        );
-
-        Ok(text_buf)
+    ) -> core::result::Result<String, TextBufLoadError> {
+        std::fs::read_to_string(&path)
+            .map_err(|err| TextBufLoadError::IO(path.as_ref().to_owned(), err))
     }
 }

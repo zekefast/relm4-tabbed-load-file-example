@@ -5,7 +5,7 @@ use relm4::WidgetTemplate;
 use relm4::actions::{AccelsPlus, RelmAction, RelmActionGroup};
 use relm4::adw;
 use relm4::adw::TabPage;
-use relm4::adw::prelude::AdwApplicationWindowExt;
+use relm4::adw::prelude::{AdwApplicationWindowExt, TextBufferExt};
 use relm4::component;
 use relm4::gtk;
 use relm4::gtk::TextView;
@@ -206,8 +206,11 @@ fn open_file(widgets: &mut <App as Component>::Widgets, path: impl AsRef<Path>, 
 }
 
 fn open_entry_in_new(model: &mut App, widgets: &mut <App as Component>::Widgets, entry: OpenFileEntry) {
+    let text_buf = gtk::TextBuffer::new(None);
+    text_buf.set_text(&entry.text_buf);
+
     let opened_file = template::OpenedFile::init(());
-    opened_file.text_view.set_buffer(Some(&entry.text_buf));
+    opened_file.text_view.set_buffer(Some(&text_buf));
 
     let tab_page = widgets.tab_view.append(opened_file.as_ref());
     tab_page.set_title(&entry.file_name);
@@ -222,7 +225,7 @@ fn open_entry_in_place(model: &mut App, widgets: &mut <App as Component>::Widget
         && let Some(text_view) = model.text_views.get(&tab_page)
     {
         tab_page.set_title(&entry.file_name);
-        text_view.set_buffer(Some(&entry.text_buf));
+        text_view.buffer().set_text(&entry.text_buf);
 
         model.open_file_entries.push_back(entry);
     }
