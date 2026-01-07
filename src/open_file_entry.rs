@@ -1,5 +1,5 @@
 use derive_more::From;
-use std::collections::LinkedList;
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -47,12 +47,14 @@ pub(crate) enum PathLoadError {
 type Result<T> = core::result::Result<T, Error>;
 
 pub(crate) struct OpenFileEntry {
-    pub(crate) path: String,
+    pub(crate) path: OpenFilePath,
     pub(crate) file_name: String,
     pub(crate) content: String,
 }
 
-pub(crate) type OpenFileEntries = LinkedList<OpenFileEntry>;
+pub(crate) type OpenFilePath = String;
+
+pub(crate) type OpenFileEntries = HashMap<OpenFilePath, OpenFileEntry>;
 
 impl OpenFileEntry {
     pub(crate) fn load(path: impl AsRef<Path>) -> core::result::Result<Self, LoadError> {

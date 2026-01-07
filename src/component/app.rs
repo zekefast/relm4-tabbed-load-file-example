@@ -1,4 +1,4 @@
-use crate::open_file_entry::{LoadError, OpenFileEntries};
+use crate::open_file_entry::{LoadError, OpenFileEntries, OpenFilePath};
 use crate::open_file_entry::OpenFileEntry;
 use crate::template;
 use relm4::WidgetTemplate;
@@ -8,16 +8,20 @@ use relm4::adw::TabPage;
 use relm4::adw::prelude::{AdwApplicationWindowExt, TextBufferExt};
 use relm4::component;
 use relm4::gtk;
+use relm4::gtk::glib;
 use relm4::gtk::TextView;
 use relm4::gtk::prelude::ButtonExt;
 use relm4::gtk::prelude::TextViewExt;
 use relm4::gtk::prelude::WidgetExt;
+use relm4::gtk::prelude::ObjectExt;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller};
 use relm4_components::open_dialog::{
     OpenDialog, OpenDialogMsg, OpenDialogMulti, OpenDialogResponse, OpenDialogSettings,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+static DATA_OPENED_FILE_PATH_KEY: &str = "opened-file-path";
 
 pub struct App {
     open_file_dialog: Controller<OpenDialogMulti>,
@@ -33,6 +37,7 @@ pub enum Msg {
     CancelFileDialog,
     OpenFiles(Vec<PathBuf>),
     OpenFileInPlace(PathBuf),
+    CloseFile(OpenFilePath),
 }
 
 #[component(pub)]
@@ -76,6 +81,10 @@ impl Component for App {
                         #[wrap(Some)]
                         #[name(tab_view)]
                         set_content = &adw::TabView {
+                            connect_close_page[sender] => move |_tab_view, tab_page| {
+                                emit_close_file_msg(&sender, tab_page);
+                                glib::signal::Propagation::Proceed
+                            },
                         },
                     }
                 },
@@ -157,8 +166,9 @@ impl Component for App {
             Msg::OpenFileInPlace(path_buf) => open_file(
                 widgets,
                 path_buf,
-                &mut |widgets, entry| open_entry_in_place(self, widgets, entry)
+                &mut |widgets, entry| open_entry_in_place(self, widgets, &sender, entry)
             ),
+            Msg::CloseFile(open_file_path) => close_file(self, open_file_path),
         }
 
         self.update_view(widgets, sender);
@@ -213,24 +223,27 @@ fn open_entry_in_new(model: &mut App, widgets: &mut <App as Component>::Widgets,
     opened_file.text_view.set_buffer(Some(&text_buf));
 
     let tab_page = widgets.tab_view.append(opened_file.as_ref());
-    tab_page.set_title(&entry.file_name);
-    tab_page.set_tooltip(&entry.path);
 
+    populate_tab_page(model, &tab_page, entry);
     model.text_views.insert(tab_page, opened_file.text_view);
-    model.open_file_entries.push_back(entry);
 }
 
-fn open_entry_in_place(model: &mut App, widgets: &mut <App as Component>::Widgets, entry: OpenFileEntry) {
+fn open_entry_in_place(model: &mut App, widgets: &mut <App as Component>::Widgets, sender: &ComponentSender<App>, entry: OpenFileEntry) {
     if let Some(tab_page) = widgets.tab_view.selected_page()
         && let Some(text_view) = model.text_views.get(&tab_page)
     {
-        tab_page.set_title(&entry.file_name);
+        emit_close_file_msg(sender, &tab_page);
         text_view.buffer().set_text(&entry.content);
-
-        model.open_file_entries.push_back(entry);
+        populate_tab_page(model, &tab_page, entry);
     }
+}
 
-    // TODO: don't forget to remove replaced OpenFileEntry from model.open_file_entries!!!
+fn populate_tab_page(model: &mut App, tab_page: &adw::TabPage, entry: OpenFileEntry) {
+    tab_page.set_title(&entry.file_name);
+    tab_page.set_tooltip(&entry.path);
+    unsafe { tab_page.set_data(DATA_OPENED_FILE_PATH_KEY, entry.path.clone()) };
+
+    model.open_file_entries.insert(entry.path.clone(), entry);
 }
 
 fn show_file_load_error(toast_overlay: &adw::ToastOverlay, path: impl AsRef<Path>, err: LoadError) {
@@ -240,4 +253,14 @@ fn show_file_load_error(toast_overlay: &adw::ToastOverlay, path: impl AsRef<Path
 
     eprintln!("{terminal_msg}");
     toast_overlay.add_toast(adw::Toast::new(&toast_msg));
+}
+
+fn emit_close_file_msg(sender: &ComponentSender<App>, tab_page: &adw::TabPage) {
+    if let Some(open_file_path) = unsafe { tab_page.steal_data::<String>(DATA_OPENED_FILE_PATH_KEY) } {
+        sender.input(Msg::CloseFile(open_file_path));
+    }
+}
+
+fn close_file(model: &mut App, open_file_path: OpenFilePath) {
+    model.open_file_entries.remove(&open_file_path);
 }
