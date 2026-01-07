@@ -19,7 +19,7 @@ use relm4_components::open_dialog::{
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub struct AppModel {
+pub struct App {
     open_file_dialog: Controller<OpenDialogMulti>,
     open_file_in_place_dialog: Controller<OpenDialog>,
     open_file_entries: OpenFileEntries,
@@ -36,7 +36,7 @@ pub enum Msg {
 }
 
 #[component(pub)]
-impl Component for AppModel {
+impl Component for App {
     type Input = Msg;
     type Output = ();
     type Init = ();
@@ -162,7 +162,7 @@ relm4::new_stateless_action!(
     "app.open_file_in_place"
 );
 
-fn open_file_in_place_dialog(model: &mut AppModel) {
+fn open_file_in_place_dialog(model: &mut App) {
     // GOTCHA: make sure file opening works as expected even
     //     when there is not opened tabs at the moment
     if model.open_file_entries.is_empty() {
@@ -176,13 +176,13 @@ fn open_file_dialog<Dialog: Component<Input = OpenDialogMsg>>(dialog: &Controlle
     dialog.emit(OpenDialogMsg::Open);
 }
 
-fn open_files(model: &mut AppModel, path_bufs: Vec<PathBuf>, tab_view: &adw::TabView) {
+fn open_files(model: &mut App, path_bufs: Vec<PathBuf>, tab_view: &adw::TabView) {
     path_bufs
         .into_iter()
         .for_each(|path_buf| open_file(model, path_buf, tab_view));
 }
 
-fn open_file(model: &mut AppModel, path: impl AsRef<Path>, tab_view: &adw::TabView) {
+fn open_file(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::TabView) {
     let entry = OpenFileEntry::load(&path)
         // TODO: add error processing for loaded entries.
         .unwrap_or_else(|_| {
@@ -202,7 +202,7 @@ fn open_file(model: &mut AppModel, path: impl AsRef<Path>, tab_view: &adw::TabVi
     model.open_file_entries.push_back(entry);
 }
 
-fn open_file_in_place(model: &mut AppModel, path: impl AsRef<Path>, tab_view: &adw::TabView) {
+fn open_file_in_place(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::TabView) {
     let entry = OpenFileEntry::load(&path)
         // TODO: add error processing for loaded entries.
         .unwrap_or_else(|_| {
