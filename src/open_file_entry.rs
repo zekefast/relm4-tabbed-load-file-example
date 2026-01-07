@@ -20,7 +20,7 @@ pub(crate) enum LoadError {
     FileName(FileNameLoadError),
     #[allow(dead_code)]
     #[from]
-    TextBuf(TextBufLoadError),
+    Content(ContentLoadError),
 }
 
 #[derive(Debug)]
@@ -32,7 +32,7 @@ pub(crate) enum FileNameLoadError {
 }
 
 #[derive(Debug)]
-pub(crate) enum TextBufLoadError {
+pub(crate) enum ContentLoadError {
     #[allow(dead_code)]
     IO(PathBuf, std::io::Error),
 }
@@ -92,8 +92,8 @@ impl OpenFileEntry {
 
     fn load_content(
         path: impl AsRef<Path>,
-    ) -> core::result::Result<String, TextBufLoadError> {
+    ) -> core::result::Result<String, ContentLoadError> {
         std::fs::read_to_string(&path)
-            .map_err(|err| TextBufLoadError::IO(path.as_ref().to_owned(), err))
+            .map_err(|err| ContentLoadError::IO(path.as_ref().to_owned(), err))
     }
 }
