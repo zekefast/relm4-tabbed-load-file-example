@@ -197,6 +197,7 @@ fn open_file(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::TabView) {
 
     let tab_page = tab_view.append(opened_file.as_ref());
     tab_page.set_title(&entry.file_name);
+    tab_page.set_tooltip(&entry.path);
 
     model.text_views.insert(tab_page, opened_file.text_view);
     model.open_file_entries.push_back(entry);
