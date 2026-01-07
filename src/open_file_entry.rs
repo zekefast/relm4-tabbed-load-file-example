@@ -3,6 +3,7 @@ use std::collections::LinkedList;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+#[allow(dead_code)]
 #[derive(Debug, From)]
 pub(crate) enum Error {
     #[from]
@@ -11,30 +12,38 @@ pub(crate) enum Error {
 
 #[derive(Debug, From)]
 pub(crate) enum LoadError {
+    #[allow(dead_code)]
     #[from]
     Path(PathLoadError),
+    #[allow(dead_code)]
     #[from]
     FileName(FileNameLoadError),
+    #[allow(dead_code)]
     #[from]
     TextBuf(TextBufLoadError),
 }
 
 #[derive(Debug)]
 pub(crate) enum FileNameLoadError {
+    #[allow(dead_code)]
     AbsentFileNameInPath(PathBuf),
+    #[allow(dead_code)]
     InvalidUnicodeCharsInFileName(PathBuf, OsString),
 }
 
 #[derive(Debug)]
 pub(crate) enum TextBufLoadError {
+    #[allow(dead_code)]
     IO(PathBuf, std::io::Error),
 }
 
 #[derive(Debug)]
 pub(crate) enum PathLoadError {
+    #[allow(dead_code)]
     InvalidUnicodeCharsInPath(PathBuf),
 }
 
+#[allow(dead_code)]
 type Result<T> = core::result::Result<T, Error>;
 
 pub(crate) struct OpenFileEntry {
