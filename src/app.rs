@@ -144,15 +144,7 @@ impl Component for AppModel {
     ) {
         match message {
             Msg::OpenFileDialog => open_file_dialog(&self.open_file_dialog),
-            Msg::OpenFileInPlaceDialog => {
-                // GOTCHA: make sure file opening works as expected even
-                //     when there is not opened tabs at the moment
-                if self.open_file_entries.is_empty() {
-                    open_file_dialog(&self.open_file_dialog)
-                } else {
-                    open_file_dialog(&self.open_file_in_place_dialog)
-                }
-            }
+            Msg::OpenFileInPlaceDialog => open_file_in_place_dialog(self),
             Msg::CancelFileDialog => {}
             Msg::OpenFiles(path_bufs) => open_files(self, path_bufs, &widgets.tab_view),
             Msg::OpenFileInPlace(path_buf) => open_file_in_place(self, path_buf, &widgets.tab_view),
@@ -169,6 +161,16 @@ relm4::new_stateless_action!(
     WindowActionGroup,
     "app.open_file_in_place"
 );
+
+fn open_file_in_place_dialog(model: &mut AppModel) {
+    // GOTCHA: make sure file opening works as expected even
+    //     when there is not opened tabs at the moment
+    if model.open_file_entries.is_empty() {
+        open_file_dialog(&model.open_file_dialog)
+    } else {
+        open_file_dialog(&model.open_file_in_place_dialog)
+    }
+}
 
 fn open_file_dialog<Dialog: Component<Input = OpenDialogMsg>>(dialog: &Controller<Dialog>) {
     dialog.emit(OpenDialogMsg::Open);
