@@ -54,7 +54,6 @@ impl Component for AppModel {
                     },
                 },
                 #[wrap(Some)]
-                #[name(view_stack)]
                 set_content = if model.open_file_entries.is_empty() {
                     adw::StatusPage {
                         set_title: "Open File",
