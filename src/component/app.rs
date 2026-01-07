@@ -1,4 +1,4 @@
-use crate::open_file_entry::OpenFileEntries;
+use crate::open_file_entry::{LoadError, OpenFileEntries};
 use crate::open_file_entry::OpenFileEntry;
 use crate::template;
 use relm4::WidgetTemplate;
@@ -78,7 +78,10 @@ impl Component for App {
                         set_content = &adw::TabView {
                         },
                     }
-                }
+                },
+                #[name(toas_overlay)]
+                add_bottom_bar = &adw::ToastOverlay {
+                },
             },
         },
     }
@@ -146,8 +149,16 @@ impl Component for App {
             Msg::OpenFileDialog => open_file_dialog(&self.open_file_dialog),
             Msg::OpenFileInPlaceDialog => open_file_in_place_dialog(self),
             Msg::CancelFileDialog => {}
-            Msg::OpenFiles(path_bufs) => open_files(self, path_bufs, &widgets.tab_view),
-            Msg::OpenFileInPlace(path_buf) => open_file_in_place(self, path_buf, &widgets.tab_view),
+            Msg::OpenFiles(path_bufs) => open_files(
+                widgets,
+                path_bufs,
+                &mut |widgets, entry| open_entry_in_new(self, widgets, entry)
+            ),
+            Msg::OpenFileInPlace(path_buf) => open_file(
+                widgets,
+                path_buf,
+                &mut |widgets, entry| open_entry_in_place(self, widgets, entry)
+            ),
         }
 
         self.update_view(widgets, sender);
@@ -176,26 +187,29 @@ fn open_file_dialog<Dialog: Component<Input = OpenDialogMsg>>(dialog: &Controlle
     dialog.emit(OpenDialogMsg::Open);
 }
 
-fn open_files(model: &mut App, path_bufs: Vec<PathBuf>, tab_view: &adw::TabView) {
+fn open_files(widgets: &mut <App as Component>::Widgets, path_bufs: Vec<PathBuf>, open_in_mode: &mut impl FnMut(&mut <App as Component>::Widgets, OpenFileEntry)) {
     path_bufs
         .into_iter()
-        .for_each(|path_buf| open_file(model, path_buf, tab_view));
+        .for_each(|path_buf| open_file(widgets, path_buf, open_in_mode));
 }
 
-fn open_file(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::TabView) {
-    let entry = OpenFileEntry::load(&path)
-        // TODO: add error processing for loaded entries.
-        .unwrap_or_else(|_| {
-            panic!(
-                "Expect to loaded open file entry but got error for {:?} path",
-                path.as_ref()
-            )
-        });
+fn open_file(widgets: &mut <App as Component>::Widgets, path: impl AsRef<Path>, open_in_mode: &mut impl FnMut(&mut <App as Component>::Widgets, OpenFileEntry)) {
+    let entry = match OpenFileEntry::load(&path) {
+        Ok(entry) => entry,
+        Err(err) => {
+            show_file_load_error(&widgets.toas_overlay, path, err);
+            return;
+        }
+    };
 
+    open_in_mode(widgets, entry);
+}
+
+fn open_entry_in_new(model: &mut App, widgets: &mut <App as Component>::Widgets, entry: OpenFileEntry) {
     let opened_file = template::OpenedFile::init(());
     opened_file.text_view.set_buffer(Some(&entry.text_buf));
 
-    let tab_page = tab_view.append(opened_file.as_ref());
+    let tab_page = widgets.tab_view.append(opened_file.as_ref());
     tab_page.set_title(&entry.file_name);
     tab_page.set_tooltip(&entry.path);
 
@@ -203,17 +217,8 @@ fn open_file(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::TabView) {
     model.open_file_entries.push_back(entry);
 }
 
-fn open_file_in_place(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::TabView) {
-    let entry = OpenFileEntry::load(&path)
-        // TODO: add error processing for loaded entries.
-        .unwrap_or_else(|_| {
-            panic!(
-                "Expect to loaded open file entry but got error for {:?} path",
-                path.as_ref()
-            )
-        });
-
-    if let Some(tab_page) = tab_view.selected_page()
+fn open_entry_in_place(model: &mut App, widgets: &mut <App as Component>::Widgets, entry: OpenFileEntry) {
+    if let Some(tab_page) = widgets.tab_view.selected_page()
         && let Some(text_view) = model.text_views.get(&tab_page)
     {
         tab_page.set_title(&entry.file_name);
@@ -223,4 +228,13 @@ fn open_file_in_place(model: &mut App, path: impl AsRef<Path>, tab_view: &adw::T
     }
 
     // TODO: don't forget to remove replaced OpenFileEntry from model.open_file_entries!!!
+}
+
+fn show_file_load_error(toast_overlay: &adw::ToastOverlay, path: impl AsRef<Path>, err: LoadError) {
+    let msg = format!("Couldn't open {:?} file!", path.as_ref());
+    let terminal_msg = format!("{} Error: {:?}", &msg, err);
+    let toast_msg = format!("{} See output in terminal for details.", &msg);
+
+    eprintln!("{terminal_msg}");
+    toast_overlay.add_toast(adw::Toast::new(&toast_msg));
 }
