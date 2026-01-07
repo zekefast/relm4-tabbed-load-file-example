@@ -40,7 +40,7 @@ type Result<T> = core::result::Result<T, Error>;
 pub(crate) struct OpenFileEntry {
     pub(crate) path: String,
     pub(crate) file_name: String,
-    pub(crate) text_buf: String,
+    pub(crate) content: String,
 }
 
 pub(crate) type OpenFileEntries = LinkedList<OpenFileEntry>;
@@ -49,12 +49,12 @@ impl OpenFileEntry {
     pub(crate) fn load(path: impl AsRef<Path>) -> core::result::Result<Self, LoadError> {
         let path: String = Self::load_path(&path)?;
         let file_name = Self::load_file_name(&path)?;
-        let text_buf = Self::load_text_buf(&path)?;
+        let content = Self::load_content(&path)?;
 
         Ok(Self {
             path,
             file_name,
-            text_buf,
+            content,
         })
     }
 
@@ -81,7 +81,7 @@ impl OpenFileEntry {
             })
     }
 
-    fn load_text_buf(
+    fn load_content(
         path: impl AsRef<Path>,
     ) -> core::result::Result<String, TextBufLoadError> {
         std::fs::read_to_string(&path)
