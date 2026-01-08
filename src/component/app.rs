@@ -1,6 +1,7 @@
 use crate::open_file_entry::OpenFileEntry;
 use crate::open_file_entry::{LoadError, OpenFileEntries, OpenFilePath};
 use crate::template;
+use page_data_payload::{get_open_file_path_data, set_open_file_path_data};
 use relm4::WidgetTemplate;
 use relm4::actions::{AccelsPlus, RelmAction, RelmActionGroup};
 use relm4::adw;
@@ -19,8 +20,6 @@ use relm4_components::open_dialog::{
     OpenDialog, OpenDialogMsg, OpenDialogMulti, OpenDialogResponse, OpenDialogSettings,
 };
 use std::path::{Path, PathBuf};
-
-static DATA_OPENED_FILE_PATH_KEY: &str = "opened-file-path";
 
 pub struct App {
     open_file_dialog: Controller<OpenDialogMulti>,
@@ -242,8 +241,7 @@ fn open_entry_in_place(
     entry: OpenFileEntry,
 ) {
     if let Some(tab_page) = widgets.tab_view.selected_page()
-        && let Some(open_file_path) =
-            unsafe { tab_page.steal_data::<OpenFilePath>(DATA_OPENED_FILE_PATH_KEY) }
+        && let Some(open_file_path) = get_open_file_path_data(&tab_page)
         && let Some((_, weak_ref)) = model.open_file_entries.get(&open_file_path)
         && let Some(text_view) = weak_ref.upgrade()
     {
@@ -261,7 +259,7 @@ fn populate_tab_page(
 ) {
     tab_page.set_title(&entry.file_name);
     tab_page.set_tooltip(&entry.path);
-    unsafe { tab_page.set_data(DATA_OPENED_FILE_PATH_KEY, entry.path.clone()) };
+    set_open_file_path_data(tab_page, entry.path.clone());
 
     model
         .open_file_entries
@@ -278,13 +276,27 @@ fn show_file_load_error(toast_overlay: &adw::ToastOverlay, path: impl AsRef<Path
 }
 
 fn emit_close_file_msg(sender: &ComponentSender<App>, tab_page: &adw::TabPage) {
-    if let Some(open_file_path) =
-        unsafe { tab_page.steal_data::<OpenFilePath>(DATA_OPENED_FILE_PATH_KEY) }
-    {
+    if let Some(open_file_path) = get_open_file_path_data(tab_page) {
         sender.input(Msg::CloseFile(open_file_path));
     }
 }
 
 fn close_file(model: &mut App, open_file_path: OpenFilePath) {
     model.open_file_entries.remove(&open_file_path);
+}
+
+pub(crate) mod page_data_payload {
+    use crate::open_file_entry::OpenFilePath;
+    use relm4::adw;
+    use relm4::adw::prelude::ObjectExt;
+
+    static DATA_OPENED_FILE_PATH_KEY: &str = "opened-file-path";
+
+    pub(crate) fn set_open_file_path_data(tab_page: &adw::TabPage, path: OpenFilePath) {
+        unsafe { tab_page.set_data(DATA_OPENED_FILE_PATH_KEY, path) };
+    }
+
+    pub(crate) fn get_open_file_path_data(tab_page: &adw::TabPage) -> Option<OpenFilePath> {
+        unsafe { tab_page.steal_data::<OpenFilePath>(DATA_OPENED_FILE_PATH_KEY) }
+    }
 }
