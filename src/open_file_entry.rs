@@ -54,7 +54,9 @@ pub(crate) struct OpenFileEntry {
 
 pub(crate) type OpenFilePath = String;
 
-pub(crate) type OpenFileEntries = HashMap<OpenFilePath, OpenFileEntry>;
+// GOTCHA: Set AdditionalPayload to () by default, so users of OpenFileEntries can omit generic
+//    parameter when they have no payload to store.
+pub(crate) type OpenFileEntries<AdditionalPayload = ()> = HashMap<OpenFilePath, (OpenFileEntry, AdditionalPayload)>;
 
 impl OpenFileEntry {
     pub(crate) fn load(path: impl AsRef<Path>) -> core::result::Result<Self, LoadError> {
