@@ -56,7 +56,8 @@ pub(crate) type OpenFilePath = String;
 
 // GOTCHA: Set AdditionalPayload to () by default, so users of OpenFileEntries can omit generic
 //    parameter when they have no payload to store.
-pub(crate) type OpenFileEntries<AdditionalPayload = ()> = HashMap<OpenFilePath, (OpenFileEntry, AdditionalPayload)>;
+pub(crate) type OpenFileEntries<AdditionalPayload = ()> =
+    HashMap<OpenFilePath, (OpenFileEntry, AdditionalPayload)>;
 
 impl OpenFileEntry {
     pub(crate) fn load(path: impl AsRef<Path>) -> core::result::Result<Self, LoadError> {
@@ -76,8 +77,7 @@ impl OpenFileEntry {
             .as_ref()
             .to_str()
             .ok_or_else(|| PathLoadError::InvalidUnicodeCharsInPath(path.as_ref().to_owned()))?
-            .to_owned()
-        )
+            .to_owned())
     }
 
     fn load_file_name(path: impl AsRef<Path>) -> core::result::Result<String, FileNameLoadError> {
@@ -94,9 +94,7 @@ impl OpenFileEntry {
             })
     }
 
-    fn load_content(
-        path: impl AsRef<Path>,
-    ) -> core::result::Result<String, ContentLoadError> {
+    fn load_content(path: impl AsRef<Path>) -> core::result::Result<String, ContentLoadError> {
         std::fs::read_to_string(&path)
             .map_err(|err| ContentLoadError::IO(path.as_ref().to_owned(), err))
     }
