@@ -49,47 +49,48 @@ impl Component for App {
     view! {
         main_window = adw::ApplicationWindow {
             #[wrap(Some)]
-            set_content = &adw::ToolbarView {
-                add_top_bar = &adw::HeaderBar {
+            #[name(toas_overlay)]
+            set_content = &adw::ToastOverlay {
+                #[wrap(Some)]
+                set_child = &adw::ToolbarView {
+                    add_top_bar = &adw::HeaderBar {
+                        #[wrap(Some)]
+                        set_title_widget = &adw::WindowTitle {
+                            set_title: "Example: Load File into Current Tab",
+                        },
+                    },
                     #[wrap(Some)]
-                    set_title_widget = &adw::WindowTitle {
-                        set_title: "Example: Load File into Current Tab",
+                    set_content = if model.open_file_entries.is_empty() {
+                        adw::StatusPage {
+                            set_title: "Open File",
+                            set_description: Some("Select File to Open in the Tab.\nYou can select multiple files."),
+                            set_icon_name: Some("document-open"),
+                            #[wrap(Some)]
+                            set_child = &gtk::Button {
+                                set_label: "Open",
+                                set_halign: gtk::Align::Center,
+                                set_valign: gtk::Align::Center,
+                                add_css_class: "suggested-action",
+                                connect_clicked => Msg::OpenFileDialog,
+                            },
+                        }
+                    } else {
+                        adw::ToolbarView {
+                            #[name(tab_bar)]
+                            add_top_bar = &adw::TabBar {
+                            },
+                            #[wrap(Some)]
+                            #[name(tab_view)]
+                            set_content = &adw::TabView {
+                                connect_close_page[sender] => move |_tab_view, tab_page| {
+                                    emit_close_file_msg(&sender, tab_page);
+                                    glib::signal::Propagation::Proceed
+                                },
+                            },
+                        }
                     },
                 },
-                #[wrap(Some)]
-                set_content = if model.open_file_entries.is_empty() {
-                    adw::StatusPage {
-                        set_title: "Open File",
-                        set_description: Some("Select File to Open in the Tab.\nYou can select multiple files."),
-                        set_icon_name: Some("document-open"),
-                        #[wrap(Some)]
-                        set_child = &gtk::Button {
-                            set_label: "Open",
-                            set_halign: gtk::Align::Center,
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "suggested-action",
-                            connect_clicked => Msg::OpenFileDialog,
-                        },
-                    }
-                } else {
-                    adw::ToolbarView {
-                        #[name(tab_bar)]
-                        add_top_bar = &adw::TabBar {
-                        },
-                        #[wrap(Some)]
-                        #[name(tab_view)]
-                        set_content = &adw::TabView {
-                            connect_close_page[sender] => move |_tab_view, tab_page| {
-                                emit_close_file_msg(&sender, tab_page);
-                                glib::signal::Propagation::Proceed
-                            },
-                        },
-                    }
-                },
-                #[name(toas_overlay)]
-                add_bottom_bar = &adw::ToastOverlay {
-                },
-            },
+            }
         },
     }
 
