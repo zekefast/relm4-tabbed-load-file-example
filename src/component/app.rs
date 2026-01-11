@@ -20,8 +20,14 @@ use relm4_components::open_dialog::{
     OpenDialog, OpenDialogMsg, OpenDialogMulti, OpenDialogResponse, OpenDialogSettings,
 };
 use std::path::{Path, PathBuf};
+use relm4_components::open_button::{OpenButton, OpenButtonSettings};
+
+const MAX_RECENT_FILES: usize = 10;
+
+static RECENT_FILES_FILE_NAME: &str = ".recent_files";
 
 pub struct App {
+    open_file_button: Controller<OpenButton>,
     open_file_dialog: Controller<OpenDialogMulti>,
     open_file_in_place_dialog: Controller<OpenDialog>,
     open_file_entries: OpenFileEntries<WeakRef<TextView>>,
@@ -32,6 +38,7 @@ pub enum Msg {
     OpenFileDialog,
     OpenFileInPlaceDialog,
     CancelFileDialog,
+    OpenFile(PathBuf),
     OpenFiles(Vec<PathBuf>),
     OpenFileInPlace(PathBuf),
     CloseFile(OpenFilePath),
@@ -53,6 +60,7 @@ impl Component for App {
                 #[wrap(Some)]
                 set_child = &adw::ToolbarView {
                     add_top_bar = &adw::HeaderBar {
+                        pack_start: model.open_file_button.widget(),
                         #[wrap(Some)]
                         set_title_widget = &adw::WindowTitle {
                             set_title: "Example: Load File into Current Tab",
@@ -98,22 +106,34 @@ impl Component for App {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let open_dialog_settings = OpenDialogSettings::default();
+
+        let open_file_button = OpenButton::builder()
+            .launch(OpenButtonSettings {
+                dialog_settings: open_dialog_settings.clone(),
+                icon: None,
+                text: "Open file",
+                recently_opened_files: Some(RECENT_FILES_FILE_NAME),
+                max_recent_files: MAX_RECENT_FILES,
+            })
+            .forward(sender.input_sender(), Msg::OpenFile);
         let open_file_dialog = OpenDialogMulti::builder()
             .transient_for_native(&root)
-            .launch(OpenDialogSettings::default())
+            .launch(open_dialog_settings.clone())
             .forward(sender.input_sender(), |response| match response {
                 OpenDialogResponse::Accept(paths) => Msg::OpenFiles(paths),
                 OpenDialogResponse::Cancel => Msg::CancelFileDialog,
             });
         let open_file_in_place_dialog = OpenDialog::builder()
             .transient_for_native(&root)
-            .launch(OpenDialogSettings::default())
+            .launch(open_dialog_settings.clone())
             .forward(sender.input_sender(), |response| match response {
                 OpenDialogResponse::Accept(path) => Msg::OpenFileInPlace(path),
                 OpenDialogResponse::Cancel => Msg::CancelFileDialog,
             });
 
         let model = Self {
+            open_file_button,
             open_file_dialog,
             open_file_in_place_dialog,
             open_file_entries: Default::default(),
@@ -155,6 +175,9 @@ impl Component for App {
             Msg::OpenFileDialog => open_file_dialog(&self.open_file_dialog),
             Msg::OpenFileInPlaceDialog => open_file_in_place_dialog(self),
             Msg::CancelFileDialog => {}
+            Msg::OpenFile(path_buf) => open_file(widgets, path_buf, &mut |widgets, entry| {
+                open_entry_in_new(self, widgets, entry)
+            }),
             Msg::OpenFiles(path_bufs) => open_files(widgets, path_bufs, &mut |widgets, entry| {
                 open_entry_in_new(self, widgets, entry)
             }),
